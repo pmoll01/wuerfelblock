@@ -2,104 +2,220 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#14161f">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#b3202a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Würfelblock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#14161f;--card:#1e2130;--line:#2c3044;--txt:#eef0f7;--mut:#8a90a8;--acc:#ffb547;--ok:#4cd6a0;--red:#ff6b6b}
+:root{
+  --paper:#fbf8ee; --ink:#1d1d1f; --line:#2a2a2a; --red:#b3202a; --shade:#ece6d3; --pen:#1a3a9e;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:12px 10px 90px}
-h1{font-size:20px;margin:4px 4px 12px;display:flex;align-items:center;gap:8px}
-h1 span{font-size:24px}
-.bar{display:flex;gap:8px;margin:0 4px 12px}
-button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--card);color:var(--txt);cursor:pointer}
-button.p{background:var(--acc);color:#1a1200;font-weight:700}
-.wrap{overflow-x:auto;border-radius:16px;background:var(--card)}
-table{border-collapse:collapse;width:100%;min-width:100%}
-th,td{padding:0;border-bottom:1px solid var(--line);text-align:center;height:40px}
-th.l,td.l{text-align:left;padding:0 10px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1;font-size:14px}
-td.l small{color:var(--mut);display:block;font-size:11px}
-thead th{height:46px;font-weight:700;min-width:70px}
-thead th.pn{cursor:pointer;color:var(--acc)}
-td.c{cursor:pointer;font-weight:600;font-size:16px;min-width:70px}
-td.c.empty::after{content:"·";color:var(--line);font-size:22px}
-td.c.zero{color:var(--red)}
-tr.sum td{background:#252a3c;color:var(--mut);font-size:13px;height:34px}
-tr.sum td.l{background:#252a3c}
-tr.sum td.v{color:var(--txt)}
-tr.bonus td.v.got{color:var(--ok)}
-tr.total td{height:52px;font-size:18px;font-weight:800;color:var(--acc);background:#2a2f45;border:0}
-tr.total td.l{background:#2a2f45;color:var(--txt)}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:9}
-.sheet.on{display:flex}
-.panel{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom))}
-.panel h2{margin:0 0 4px;font-size:18px}
-.panel p{margin:0 0 14px;color:var(--mut);font-size:13px}
-.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.opts button{padding:16px 0;font-size:18px;font-weight:700}
-.opts button.z{color:var(--red)}
-.opts button.x{grid-column:span 3;background:transparent;color:var(--mut);font-size:15px;font-weight:500}
-.hint{color:var(--mut);font-size:12px;margin:14px 6px}
+html,body{margin:0;background:#3b2f2a;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+body{padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))}
+.sheet{background:var(--paper);margin:10px auto;max-width:720px;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.45);
+  background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.012) 3px 4px)}
+header{background:var(--red);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;border-radius:4px 4px 0 0}
+header h1{margin:0;font-family:Oswald,Impact,sans-serif;font-weight:600;letter-spacing:.12em;font-size:24px;flex:1}
+header .dice{display:flex;gap:4px}
+header .dice svg{width:22px;height:22px}
+.wrap{overflow-x:auto;padding:8px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;border:2.5px solid var(--line)}
+col.lab{width:112px}
+th,td{border:1px solid var(--line);height:38px;padding:0}
+thead th{background:var(--paper);font-family:Oswald,sans-serif;font-weight:500;font-size:13px;height:40px;cursor:pointer;position:relative}
+thead th.corner{text-align:left;padding:0 6px;font-size:12px;color:#666;cursor:default}
+thead th .pn{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px;font-family:Caveat,cursive;font-size:21px;font-weight:700;color:var(--pen)}
+td.l{padding:2px 6px;line-height:1.05;background:var(--paper)}
+td.l b{display:block;font-family:Oswald,sans-serif;font-weight:500;font-size:14.5px;text-transform:uppercase;letter-spacing:.02em}
+td.l small{display:block;font-size:10px;color:#6b6457;margin-top:1px}
+td.l .ic{display:inline-flex;vertical-align:-3px;margin-right:4px}
+td.l .ic svg{width:15px;height:15px}
+td.c{text-align:center;cursor:pointer;font-family:Caveat,"Bradley Hand","Segoe Print",cursive;font-size:27px;font-weight:700;color:var(--pen);transition:background .15s}
+td.c:active{background:#fff3c4}
+td.c.sel{background:#ffe680;box-shadow:inset 0 0 0 2px var(--red)}
+td.c.x{color:#a3a3a3;position:relative}
+td.c.x::after{content:"";position:absolute;left:18%;right:18%;top:50%;border-top:2px solid var(--pen);transform:rotate(-14deg)}
+tr.sum td{background:var(--shade)}
+tr.sum td.l b{font-size:12.5px}
+tr.sum td.v{text-align:center;font-family:Oswald,sans-serif;font-size:17px;font-weight:600}
+tr.bonus td.v small{display:block;font:500 9.5px system-ui;color:#8a7f66;line-height:1}
+tr.total td{background:var(--red);color:#fff;border-color:var(--line)}
+tr.total td.l small{color:#ffd9dc}
+tr.total td.v{font-size:21px}
+tr.gap td{height:8px;border-left:none;border-right:none;background:transparent}
+tr.lead td.v{position:relative}
+tr.lead td.v::before{content:"👑";position:absolute;top:-2px;right:2px;font-size:11px}
+.part{font-family:Oswald,sans-serif;font-size:11px;letter-spacing:.15em;color:var(--red);padding:0 0 3px 2px}
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.55) 35%)}
+.bar button{border:none;border-radius:999px;padding:11px 16px;font:600 14px system-ui;background:#fff;color:#222;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.bar button:disabled{opacity:.45}
+.bar .p{background:var(--red);color:#fff}
+/* sheet modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.on{display:flex}
+.pop{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.pop h2{margin:0;font:600 20px Oswald,sans-serif;letter-spacing:.03em}
+.pop .sub{color:#777;font-size:13px;margin:2px 0 14px}
+.grid{display:grid;gap:8px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+.opt{border:2px solid #ddd;background:#fafafa;border-radius:14px;padding:10px 6px;font:600 15px system-ui;color:#222;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:62px;justify-content:center}
+.opt:active{transform:scale(.96)}
+.opt .n{font:700 26px Caveat,cursive;color:var(--pen);line-height:.9}
+.opt .row{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:16px}
+.opt .row svg{width:15px;height:15px}
+.opt.big{min-height:84px;font-size:17px}
+.opt.ok{border-color:#2e8b57;background:#eefaf2}
+.opt.no{border-color:#e3b3b6;background:#fff5f5;color:var(--red)}
+.opt.cur{border-color:var(--red)}
+.face{border:none;background:none;padding:4px}
+.face svg{width:100%;height:auto;max-width:52px}
+.slots{display:flex;gap:8px;justify-content:center;margin:4px 0 12px}
+.slot{width:48px;height:48px;border:2px dashed #ccc;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.slot svg{width:44px;height:44px}
+.slot.f{border:none}
+.res{text-align:center;font:600 15px system-ui;color:#555;margin-bottom:10px}
+.res b{font:700 34px Caveat,cursive;color:var(--pen);vertical-align:-4px;margin-left:4px}
+.act{display:flex;gap:8px;margin-top:12px}
+.act button{flex:1;border:none;border-radius:14px;padding:14px;font:600 16px system-ui}
+.act .go{background:var(--red);color:#fff}
+.act .go:disabled{background:#ccc}
+.act .ghost{background:#f1f1f1;color:#333}
+.hint{font-size:12px;color:#888;text-align:center;margin-top:10px}
 </style>
 </head>
 <body>
-<h1><span>🎲</span>Würfelblock</h1>
+<div class="sheet">
+  <header><h1>WÜRFELBLOCK</h1><div class="dice" id="hd"></div></header>
+  <div class="wrap"><table id="t"></table></div>
+</div>
 <div class="bar">
-  <button class="p" onclick="addPlayer()">+ Spieler</button>
-  <button onclick="newGame()">Neues Spiel</button>
+  <button id="undo" disabled>↶ Zurück</button>
+  <button id="add">+ Spieler</button>
+  <button id="new" class="p">Neues Spiel</button>
 </div>
-<div class="wrap"><table id="t"></table></div>
-<div class="hint">Feld antippen zum Eintragen · Spielername antippen zum Umbenennen/Entfernen · Wird automatisch auf dem Handy gespeichert.</div>
-
-<div class="sheet" id="sh" onclick="if(event.target===this)close_()">
-  <div class="panel"><h2 id="sht"></h2><p id="shp"></p><div class="opts" id="sho"></div></div>
-</div>
+<div class="ov" id="ov"><div class="pop" id="pop"></div></div>
 
 <script>
+const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[27,27],[50,50],[73,73]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[27,27],[73,27],[50,50],[27,73],[73,73]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
+function die(n,fill="#fff",pip="#1d1d1f",stroke="#1d1d1f"){
+  return `<svg viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="18" fill="${fill}" stroke="${stroke}" stroke-width="6"/>`+
+   PIPS[n].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9.5" fill="${pip}"/>`).join("")+`</svg>`;
+}
+const NAMES=["Einser","Zweier","Dreier","Vierer","Fünfer","Sechser"];
 const ROWS=[
- {k:"1",n:"Einser",d:"nur Einser zählen",up:1},{k:"2",n:"Zweier",d:"nur Zweier zählen",up:2},
- {k:"3",n:"Dreier",d:"nur Dreier zählen",up:3},{k:"4",n:"Vierer",d:"nur Vierer zählen",up:4},
- {k:"5",n:"Fünfer",d:"nur Fünfer zählen",up:5},{k:"6",n:"Sechser",d:"nur Sechser zählen",up:6},
- {sum:"up"},{sum:"bonus"},{sum:"upt"},
- {k:"3k",n:"Dreierpasch",d:"alle Augen zählen",free:1},{k:"4k",n:"Viererpasch",d:"alle Augen zählen",free:1},
- {k:"fh",n:"Full House",d:"25 Punkte",fix:25},{k:"ks",n:"Kleine Straße",d:"30 Punkte",fix:30},
- {k:"gs",n:"Große Straße",d:"40 Punkte",fix:40},{k:"y",n:"5 Gleiche",d:"50 Punkte",fix:50},
- {k:"ch",n:"Chance",d:"alle Augen zählen",free:1},
- {sum:"low"},{sum:"total"}];
-let S=JSON.parse(localStorage.getItem("wb")||"null")||{p:[{n:"Ich",s:{}}]};
-const save=()=>localStorage.setItem("wb",JSON.stringify(S));
-function calc(p){const v=k=>p.s[k]??0;let up=0;for(let i=1;i<=6;i++)up+=v(""+i);
- const bonus=up>=63?35:0;let low=0;["3k","4k","fh","ks","gs","y","ch"].forEach(k=>low+=v(k));
- return{up,bonus,upt:up+bonus,low,total:up+bonus+low}}
-function render(){let h="<thead><tr><th class='l'></th>"+S.p.map((p,i)=>`<th class="pn" onclick="editP(${i})">${esc(p.n)}</th>`).join("")+"</tr></thead><tbody>";
- const C=S.p.map(calc);
- for(const r of ROWS){
-  if(r.sum){const lab={up:"Summe oben",bonus:"Bonus <small>ab 63 → +35</small>",upt:"Gesamt oben",low:"Gesamt unten",total:"Endsumme"}[r.sum];
-   const cls=r.sum==="total"?"total":r.sum==="bonus"?"sum bonus":"sum";
-   h+=`<tr class="${cls}"><td class="l">${lab}</td>`+C.map(c=>{let t=c[r.sum];
-    if(r.sum==="bonus")return `<td class="v ${t?'got':''}">${t?"+35":(c.up>=0?(63-c.up>0?"noch "+(63-c.up):"0"):"")}</td>`;
-    return `<td class="v">${t}</td>`}).join("")+"</tr>";continue}
-  h+=`<tr><td class="l">${r.n}<small>${r.d}</small></td>`+S.p.map((p,i)=>{const x=p.s[r.k];
-   return `<td class="c ${x===undefined?'empty':x===0?'zero':''}" onclick="pick(${i},'${r.k}')">${x===undefined?"":x===0?"–":x}</td>`}).join("")+"</tr>"}
- document.getElementById("t").innerHTML=h+"</tbody>"}
+ ...NAMES.map((n,i)=>({id:"u"+(i+1),name:n,rule:`nur ${n} zählen`,type:"up",face:i+1})),
+ {id:"p3",name:"Dreierpasch",rule:"alle Augen zählen",type:"sum"},
+ {id:"p4",name:"Viererpasch",rule:"alle Augen zählen",type:"sum"},
+ {id:"fh",name:"Full House",rule:"25 Punkte",type:"fix",v:25},
+ {id:"ks",name:"Kl. Straße",rule:"30 Punkte",type:"fix",v:30},
+ {id:"gs",name:"Gr. Straße",rule:"40 Punkte",type:"fix",v:40},
+ {id:"kn",name:"Kniffel",rule:"50 Punkte",type:"fix",v:50},
+ {id:"ch",name:"Chance",rule:"alle Augen zählen",type:"sum"},
+];
+const KEY="wuerfelblock-v2";
+let S=JSON.parse(localStorage.getItem(KEY)||"null")||{players:[{name:"Spieler 1",s:{}}],hist:[]};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function open_(t,p,btns){sht.textContent=t;shp.textContent=p;sho.innerHTML="";btns.forEach(b=>{const e=document.createElement("button");e.textContent=b.l;if(b.c)e.className=b.c;e.onclick=()=>{b.f();close_()};sho.appendChild(e)});sh.classList.add("on")}
-function close_(){sh.classList.remove("on")}
-function pick(i,k){const r=ROWS.find(r=>r.k===k),p=S.p[i],set=v=>{if(v===null)delete p.s[k];else p.s[k]=v;save();render()};let b=[];
- if(r.up){for(let n=1;n<=5;n++)b.push({l:n*r.up+"",f:()=>set(n*r.up)})}
- else if(r.fix){b.push({l:r.fix+"",f:()=>set(r.fix)})}
- else{for(let n=5;n<=30;n++)b.push({l:n+"",f:()=>set(n)})}
- b.push({l:"Streichen (0)",c:"z",f:()=>set(0)});
- if(p.s[k]!==undefined)b.push({l:"Eintrag löschen",c:"x",f:()=>set(null)});
- b.push({l:"Abbrechen",c:"x",f:()=>{}});
- open_(`${p.n} · ${r.n}`,r.d,b)}
-function addPlayer(){const n=prompt("Name des Spielers:");if(n&&n.trim()){S.p.push({n:n.trim().slice(0,12),s:{}});save();render()}}
-function editP(i){open_(S.p[i].n,"Spieler bearbeiten",[
- {l:"Umbenennen",f:()=>setTimeout(()=>{const n=prompt("Neuer Name:",S.p[i].n);if(n&&n.trim()){S.p[i].n=n.trim().slice(0,12);save();render()}},50)},
- {l:"Entfernen",c:"z",f:()=>setTimeout(()=>{if(confirm(S.p[i].n+" entfernen?")){S.p.splice(i,1);if(!S.p.length)S.p.push({n:"Ich",s:{}});save();render()}},50)},
- {l:"Abbrechen",c:"x",f:()=>{}}])}
-function newGame(){if(confirm("Neues Spiel? Alle Punkte werden gelöscht, Spieler bleiben.")){S.p.forEach(p=>p.s={});save();render()}}
+
+function calc(p){
+  const v=id=>p.s[id]??0;
+  const up=[1,2,3,4,5,6].reduce((a,i)=>a+v("u"+i),0);
+  const bonus=up>=63?35:0;
+  const lo=["p3","p4","fh","ks","gs","kn","ch"].reduce((a,k)=>a+v(k),0);
+  return {up,bonus,upT:up+bonus,lo,total:up+bonus+lo};
+}
+let sel=null;
+function render(){
+  const P=S.players, c=P.map(calc);
+  const best=Math.max(...c.map(x=>x.total));
+  let h=`<colgroup><col class="lab">${P.map(()=>"<col>").join("")}</colgroup>`;
+  h+=`<thead><tr><th class="corner">Name ✎</th>${P.map((p,i)=>`<th data-p="${i}"><span class="pn">${esc(p.name)}</span></th>`).join("")}</tr></thead><tbody>`;
+  const cell=(r,i)=>{const val=P[i].s[r.id];const isSel=sel&&sel.p===i&&sel.r===r.id;
+    return `<td class="c${val===0?" x":""}${isSel?" sel":""}" data-p="${i}" data-r="${r.id}">${val===undefined?"":val===0?"":val}</td>`;};
+  const row=r=>`<tr><td class="l"><b>${r.face?`<span class="ic">${die(r.face)}</span>`:""}${r.name}</b><small>${r.rule}</small></td>${P.map((_,i)=>cell(r,i)).join("")}</tr>`;
+  const srow=(lab,sm,f,cls="")=>`<tr class="sum ${cls}"><td class="l"><b>${lab}</b>${sm?`<small>${sm}</small>`:""}</td>${c.map(f).join("")}</tr>`;
+  ROWS.slice(0,6).forEach(r=>h+=row(r));
+  h+=srow("Gesamt","",x=>`<td class="v">${x.up}</td>`);
+  h+=srow("Bonus","bei 63 oder mehr",x=>`<td class="v">${x.bonus?"+35":`<span style="color:#aaa">–</span><small>noch ${63-x.up}</small>`}</td>`,"bonus");
+  h+=srow("Oben gesamt","",x=>`<td class="v">${x.upT}</td>`);
+  h+=`<tr class="gap"><td colspan="${P.length+1}"></td></tr>`;
+  ROWS.slice(6).forEach(r=>h+=row(r));
+  h+=srow("Unten gesamt","",x=>`<td class="v">${x.lo}</td>`);
+  h+=srow("Oben gesamt","",x=>`<td class="v">${x.upT}</td>`);
+  h+=`<tr class="sum total"><td class="l"><b>Endsumme</b></td>${c.map(x=>`<td class="v" ${P.length>1&&best>0&&x.total===best?'style="position:relative"':""}>${P.length>1&&best>0&&x.total===best?"👑 ":""}${x.total}</td>`).join("")}</tr>`;
+  h+="</tbody>";
+  document.getElementById("t").innerHTML=h;
+  document.getElementById("undo").disabled=!S.hist.length;
+}
+function setVal(p,r,v){
+  S.hist.push({p,r,old:S.players[p].s[r]});
+  if(v===undefined)delete S.players[p].s[r];else S.players[p].s[r]=v;
+  save();close();
+}
+const ov=document.getElementById("ov"),pop=document.getElementById("pop");
+function close(){ov.classList.remove("on");sel=null;render()}
+ov.onclick=e=>{if(e.target===ov)close()};
+
+function openCell(p,rid){
+  const r=ROWS.find(x=>x.id===rid), cur=S.players[p].s[rid], P=S.players[p];
+  sel={p,r:rid};render();
+  let h=`<h2>${r.name}</h2><div class="sub">${esc(P.name)} · ${r.rule}${cur!==undefined?` · aktuell: <b>${cur===0?"gestrichen":cur}</b>`:""}</div>`;
+  if(r.type==="up"){
+    h+=`<div class="sub" style="margin-top:-8px">Wie viele ${r.name} hast du?</div><div class="grid g3">`;
+    for(let k=1;k<=5;k++)h+=`<button class="opt${cur===k*r.face?" cur":""}" data-v="${k*r.face}"><div class="row">${die(r.face).repeat(k)}</div><span class="n">${k*r.face}</span></button>`;
+    h+=`<button class="opt no" data-v="0"><span style="font-size:22px">✗</span>Streichen</button></div>`;
+  } else if(r.type==="fix"){
+    h+=`<div class="grid g2"><button class="opt big ok" data-v="${r.v}"><span class="n">${r.v}</span>✓ Geschafft</button><button class="opt big no" data-v="0"><span style="font-size:26px">✗</span>Streichen</button></div>`;
+  } else {
+    h+=`<div class="sub" style="margin-top:-8px">Tippe deine 5 Würfel an – oder wähle direkt die Summe.</div>
+      <div class="slots" id="slots"></div><div class="res" id="res"></div>
+      <div class="grid g6">${[1,2,3,4,5,6].map(n=>`<button class="face" data-f="${n}">${die(n)}</button>`).join("")}</div>
+      <div class="act"><button class="ghost" data-v="0">✗ Streichen</button><button class="go" id="go" disabled>Eintragen</button></div>
+      <details style="margin-top:12px"><summary style="color:#666;font-size:13px">Summe direkt eingeben</summary>
+      <div class="grid g6" style="margin-top:8px">${Array.from({length:26},(_,i)=>i+5).map(n=>`<button class="opt" style="min-height:42px;padding:4px" data-v="${n}"><span class="n" style="font-size:22px">${n}</span></button>`).join("")}</div></details>`;
+  }
+  if(cur!==undefined)h+=`<div class="act"><button class="ghost" data-clear="1">Eintrag löschen</button></div>`;
+  pop.innerHTML=h;ov.classList.add("on");
+  let dice=[];
+  const upd=()=>{const s=document.getElementById("slots");if(!s)return;
+    s.innerHTML=[0,1,2,3,4].map(i=>`<div class="slot${dice[i]?" f":""}" data-i="${i}">${dice[i]?die(dice[i]):""}</div>`).join("");
+    const sum=dice.reduce((a,b)=>a+b,0);
+    document.getElementById("res").innerHTML=dice.length?`Summe <b>${sum}</b>`:"&nbsp;";
+    const g=document.getElementById("go");g.disabled=dice.length<5;g.textContent=dice.length<5?`Noch ${5-dice.length} Würfel`:`${sum} eintragen`;};
+  upd();
+  pop.onclick=e=>{
+    const b=e.target.closest("button,.slot");if(!b)return;
+    if(b.dataset.v!==undefined)return setVal(p,rid,+b.dataset.v);
+    if(b.dataset.clear)return setVal(p,rid,undefined);
+    if(b.dataset.f&&dice.length<5){dice.push(+b.dataset.f);upd();}
+    if(b.classList.contains("slot")&&dice[b.dataset.i]){dice.splice(+b.dataset.i,1);upd();}
+    if(b.id==="go"&&dice.length===5)setVal(p,rid,dice.reduce((a,x)=>a+x,0));
+  };
+}
+document.getElementById("t").onclick=e=>{
+  const td=e.target.closest("td.c");if(td)return openCell(+td.dataset.p,td.dataset.r);
+  const th=e.target.closest("th[data-p]");if(th){const i=+th.dataset.p;const P=S.players[i];
+    const n=prompt("Name ändern (leer lassen zum Entfernen des Spielers):",P.name);
+    if(n===null)return;
+    if(n.trim()==="" ){if(S.players.length>1&&confirm(`${P.name} entfernen?`)){S.players.splice(i,1);S.hist=[];}}
+    else P.name=n.trim().slice(0,14);
+    save();render();}
+};
+document.getElementById("add").onclick=()=>{if(S.players.length>=6)return alert("Maximal 6 Spieler");
+  const n=prompt("Name des Spielers:",`Spieler ${S.players.length+1}`);if(n===null)return;
+  S.players.push({name:(n.trim()||`Spieler ${S.players.length+1}`).slice(0,14),s:{}});save();render();
+  document.querySelector(".wrap").scrollLeft=9999;};
+document.getElementById("new").onclick=()=>{if(!confirm("Neues Spiel starten? Alle Punkte werden gelöscht, die Namen bleiben."))return;
+  S.players.forEach(p=>p.s={});S.hist=[];save();render();};
+document.getElementById("undo").onclick=()=>{const h=S.hist.pop();if(!h)return;const p=S.players[h.p];
+  if(p){if(h.old===undefined)delete p.s[h.r];else p.s[h.r]=h.old;}save();render();};
+document.getElementById("hd").innerHTML=[5,3,6].map(n=>die(n,"#fff","#b3202a","#fff")).join("");
 render();
 </script>
 </body>
