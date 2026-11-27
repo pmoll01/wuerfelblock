@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#14161f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Würfelblock</title>
+<style>
+:root{--bg:#14161f;--card:#1e2130;--line:#2c3044;--txt:#eef0f7;--mut:#8a90a8;--acc:#ffb547;--ok:#4cd6a0;--red:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:12px 10px 90px}
+h1{font-size:20px;margin:4px 4px 12px;display:flex;align-items:center;gap:8px}
+h1 span{font-size:24px}
+.bar{display:flex;gap:8px;margin:0 4px 12px}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--card);color:var(--txt);cursor:pointer}
+button.p{background:var(--acc);color:#1a1200;font-weight:700}
+.wrap{overflow-x:auto;border-radius:16px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:100%}
+th,td{padding:0;border-bottom:1px solid var(--line);text-align:center;height:40px}
+th.l,td.l{text-align:left;padding:0 10px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1;font-size:14px}
+td.l small{color:var(--mut);display:block;font-size:11px}
+thead th{height:46px;font-weight:700;min-width:70px}
+thead th.pn{cursor:pointer;color:var(--acc)}
+td.c{cursor:pointer;font-weight:600;font-size:16px;min-width:70px}
+td.c.empty::after{content:"·";color:var(--line);font-size:22px}
+td.c.zero{color:var(--red)}
+tr.sum td{background:#252a3c;color:var(--mut);font-size:13px;height:34px}
+tr.sum td.l{background:#252a3c}
+tr.sum td.v{color:var(--txt)}
+tr.bonus td.v.got{color:var(--ok)}
+tr.total td{height:52px;font-size:18px;font-weight:800;color:var(--acc);background:#2a2f45;border:0}
+tr.total td.l{background:#2a2f45;color:var(--txt)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:9}
+.sheet.on{display:flex}
+.panel{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom))}
+.panel h2{margin:0 0 4px;font-size:18px}
+.panel p{margin:0 0 14px;color:var(--mut);font-size:13px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opts button{padding:16px 0;font-size:18px;font-weight:700}
+.opts button.z{color:var(--red)}
+.opts button.x{grid-column:span 3;background:transparent;color:var(--mut);font-size:15px;font-weight:500}
+.hint{color:var(--mut);font-size:12px;margin:14px 6px}
+</style>
+</head>
+<body>
+<h1><span>🎲</span>Würfelblock</h1>
+<div class="bar">
+  <button class="p" onclick="addPlayer()">+ Spieler</button>
+  <button onclick="newGame()">Neues Spiel</button>
+</div>
+<div class="wrap"><table id="t"></table></div>
+<div class="hint">Feld antippen zum Eintragen · Spielername antippen zum Umbenennen/Entfernen · Wird automatisch auf dem Handy gespeichert.</div>
+
+<div class="sheet" id="sh" onclick="if(event.target===this)close_()">
+  <div class="panel"><h2 id="sht"></h2><p id="shp"></p><div class="opts" id="sho"></div></div>
+</div>
+
+<script>
+const ROWS=[
+ {k:"1",n:"Einser",d:"nur Einser zählen",up:1},{k:"2",n:"Zweier",d:"nur Zweier zählen",up:2},
+ {k:"3",n:"Dreier",d:"nur Dreier zählen",up:3},{k:"4",n:"Vierer",d:"nur Vierer zählen",up:4},
+ {k:"5",n:"Fünfer",d:"nur Fünfer zählen",up:5},{k:"6",n:"Sechser",d:"nur Sechser zählen",up:6},
+ {sum:"up"},{sum:"bonus"},{sum:"upt"},
+ {k:"3k",n:"Dreierpasch",d:"alle Augen zählen",free:1},{k:"4k",n:"Viererpasch",d:"alle Augen zählen",free:1},
+ {k:"fh",n:"Full House",d:"25 Punkte",fix:25},{k:"ks",n:"Kleine Straße",d:"30 Punkte",fix:30},
+ {k:"gs",n:"Große Straße",d:"40 Punkte",fix:40},{k:"y",n:"5 Gleiche",d:"50 Punkte",fix:50},
+ {k:"ch",n:"Chance",d:"alle Augen zählen",free:1},
+ {sum:"low"},{sum:"total"}];
+let S=JSON.parse(localStorage.getItem("wb")||"null")||{p:[{n:"Ich",s:{}}]};
+const save=()=>localStorage.setItem("wb",JSON.stringify(S));
+function calc(p){const v=k=>p.s[k]??0;let up=0;for(let i=1;i<=6;i++)up+=v(""+i);
+ const bonus=up>=63?35:0;let low=0;["3k","4k","fh","ks","gs","y","ch"].forEach(k=>low+=v(k));
+ return{up,bonus,upt:up+bonus,low,total:up+bonus+low}}
+function render(){let h="<thead><tr><th class='l'></th>"+S.p.map((p,i)=>`<th class="pn" onclick="editP(${i})">${esc(p.n)}</th>`).join("")+"</tr></thead><tbody>";
+ const C=S.p.map(calc);
+ for(const r of ROWS){
+  if(r.sum){const lab={up:"Summe oben",bonus:"Bonus <small>ab 63 → +35</small>",upt:"Gesamt oben",low:"Gesamt unten",total:"Endsumme"}[r.sum];
+   const cls=r.sum==="total"?"total":r.sum==="bonus"?"sum bonus":"sum";
+   h+=`<tr class="${cls}"><td class="l">${lab}</td>`+C.map(c=>{let t=c[r.sum];
+    if(r.sum==="bonus")return `<td class="v ${t?'got':''}">${t?"+35":(c.up>=0?(63-c.up>0?"noch "+(63-c.up):"0"):"")}</td>`;
+    return `<td class="v">${t}</td>`}).join("")+"</tr>";continue}
+  h+=`<tr><td class="l">${r.n}<small>${r.d}</small></td>`+S.p.map((p,i)=>{const x=p.s[r.k];
+   return `<td class="c ${x===undefined?'empty':x===0?'zero':''}" onclick="pick(${i},'${r.k}')">${x===undefined?"":x===0?"–":x}</td>`}).join("")+"</tr>"}
+ document.getElementById("t").innerHTML=h+"</tbody>"}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function open_(t,p,btns){sht.textContent=t;shp.textContent=p;sho.innerHTML="";btns.forEach(b=>{const e=document.createElement("button");e.textContent=b.l;if(b.c)e.className=b.c;e.onclick=()=>{b.f();close_()};sho.appendChild(e)});sh.classList.add("on")}
+function close_(){sh.classList.remove("on")}
+function pick(i,k){const r=ROWS.find(r=>r.k===k),p=S.p[i],set=v=>{if(v===null)delete p.s[k];else p.s[k]=v;save();render()};let b=[];
+ if(r.up){for(let n=1;n<=5;n++)b.push({l:n*r.up+"",f:()=>set(n*r.up)})}
+ else if(r.fix){b.push({l:r.fix+"",f:()=>set(r.fix)})}
+ else{for(let n=5;n<=30;n++)b.push({l:n+"",f:()=>set(n)})}
+ b.push({l:"Streichen (0)",c:"z",f:()=>set(0)});
+ if(p.s[k]!==undefined)b.push({l:"Eintrag löschen",c:"x",f:()=>set(null)});
+ b.push({l:"Abbrechen",c:"x",f:()=>{}});
+ open_(`${p.n} · ${r.n}`,r.d,b)}
+function addPlayer(){const n=prompt("Name des Spielers:");if(n&&n.trim()){S.p.push({n:n.trim().slice(0,12),s:{}});save();render()}}
+function editP(i){open_(S.p[i].n,"Spieler bearbeiten",[
+ {l:"Umbenennen",f:()=>setTimeout(()=>{const n=prompt("Neuer Name:",S.p[i].n);if(n&&n.trim()){S.p[i].n=n.trim().slice(0,12);save();render()}},50)},
+ {l:"Entfernen",c:"z",f:()=>setTimeout(()=>{if(confirm(S.p[i].n+" entfernen?")){S.p.splice(i,1);if(!S.p.length)S.p.push({n:"Ich",s:{}});save();render()}},50)},
+ {l:"Abbrechen",c:"x",f:()=>{}}])}
+function newGame(){if(confirm("Neues Spiel? Alle Punkte werden gelöscht, Spieler bleiben.")){S.p.forEach(p=>p.s={});save();render()}}
+render();
+</script>
+</body>
+</html>
