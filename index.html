@@ -19,8 +19,8 @@ body{padding:env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))
 .sheet{background:var(--paper);margin:10px auto;max-width:720px;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.45);
   background-image:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.012) 3px 4px)}
 header{background:var(--red);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;border-radius:4px 4px 0 0}
-header h1{margin:0;font-family:Oswald,Impact,sans-serif;font-weight:600;letter-spacing:.12em;font-size:24px;flex:1}
-header .dice{display:flex;gap:4px}
+header h1{margin:0;min-width:0;font-family:Oswald,Impact,sans-serif;font-weight:600;letter-spacing:.12em;font-size:22px;flex:1}
+header .dice{display:flex;gap:4px;flex-shrink:0}
 header .dice svg{width:22px;height:22px}
 .wrap{overflow-x:auto;padding:8px}
 table{border-collapse:collapse;width:100%;table-layout:fixed;border:2.5px solid var(--line)}
