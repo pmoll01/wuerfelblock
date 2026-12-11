@@ -87,11 +87,40 @@ tr.lead td.v::before{content:"👑";position:absolute;top:-2px;right:2px;font-si
 .act .go:disabled{background:#ccc}
 .act .ghost{background:#f1f1f1;color:#333}
 .hint{font-size:12px;color:#888;text-align:center;margin-top:10px}
+/* Mehrspieler */
+header h1{white-space:nowrap;overflow:hidden}
+.mpb{flex-shrink:0;border:1.5px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:6px 11px;font:600 13px system-ui;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.mpb:active{background:rgba(255,255,255,.3)}
+.dot{width:9px;height:9px;border-radius:50%;background:#f5c542;display:inline-block;flex-shrink:0}
+.dot.on{background:#3ddc84}.dot.lost{background:#ff5a5a;box-shadow:0 0 0 2px #fff}
+@media(max-width:430px){header .dice svg:nth-child(n+2){display:none}}
+td.c.ro{cursor:default}
+td.c.ro:active{background:transparent}
+td.c.me{background:rgba(26,58,158,.045)}
+thead th.me{background:#f3eed9}
+thead th.me .pn{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+thead th.off .pn{opacity:.45}
+thead th.ro{cursor:default}
+.fld{display:block;width:100%;border:2px solid #ddd;border-radius:12px;padding:12px;font:600 17px system-ui;background:#fafafa;color:#222;outline:none}
+.fld:focus{border-color:var(--red)}
+.fld.code{text-transform:uppercase;letter-spacing:.3em;text-align:center;font:700 22px Oswald,sans-serif;letter-spacing:.3em}
+.lbl{font-size:12px;color:#777;margin:12px 0 5px;font-weight:600}
+.or{display:flex;align-items:center;gap:10px;color:#aaa;font-size:12px;margin:16px 0 4px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid #e3e3e3}
+.bigcode{font:600 44px Oswald,sans-serif;letter-spacing:.25em;text-align:center;color:var(--red);margin:4px 0 0;padding-left:.25em}
+.link{font-size:12px;color:#777;text-align:center;word-break:break-all;margin-bottom:6px}
+.plist{list-style:none;margin:10px 0 0;padding:0}
+.plist li{display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid #f0f0f0;font:600 15px system-ui}
+.plist li small{color:#999;font-weight:500;margin-left:auto}
+.stat{font-size:13px;color:#555;display:flex;align-items:center;gap:7px;justify-content:center;margin-top:8px}
+.err{color:var(--red);font-size:13px;min-height:18px;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,20,20,.88);color:#fff;padding:9px 14px;border-radius:12px;font:500 13.5px system-ui;z-index:20;max-width:88vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
 </style>
 </head>
 <body>
 <div class="sheet">
-  <header><h1>WÜRFELBLOCK</h1><div class="dice" id="hd"></div></header>
+  <header><h1>WÜRFELBLOCK</h1><div class="dice" id="hd"></div><button class="mpb" id="mpb">👥 Gemeinsam</button></header>
   <div class="wrap"><table id="t"></table></div>
 </div>
 <div class="bar">
@@ -100,6 +129,7 @@ tr.lead td.v::before{content:"👑";position:absolute;top:-2px;right:2px;font-si
   <button id="new" class="p">Neues Spiel</button>
 </div>
 <div class="ov" id="ov"><div class="pop" id="pop"></div></div>
+<div class="toast" id="toast"></div>
 
 <script>
 const PIPS={1:[[50,50]],2:[[28,28],[72,72]],3:[[27,27],[50,50],[73,73]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[27,27],[73,27],[50,50],[27,73],[73,73]],6:[[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]]};
@@ -130,14 +160,39 @@ function calc(p){
   const lo=["p3","p4","fh","ks","gs","kn","ch"].reduce((a,k)=>a+v(k),0);
   return {up,bonus,upT:up+bonus,lo,total:up+bonus+lo};
 }
+/* ---------- Mehrspieler-Zustand ----------
+   M = {room, me, game, players:{id:{name,s,v,t,g,j,gone}}, hist}
+   Jeder Spieler ist alleiniger Eigentümer seines Eintrags; Merge per (g = Spielnummer, v = Version, t = Zeit). */
+const MPKEY="wuerfelblock-mp", NAMEKEY="wuerfelblock-name";
+let M=JSON.parse(localStorage.getItem(MPKEY)||"null");
+const saveM=()=>{if(M)localStorage.setItem(MPKEY,JSON.stringify(M));else localStorage.removeItem(MPKEY)};
+const mp=()=>!!(M&&M.room);
+const ALPH="ACEFHJKMNPRTUVWXY34679";
+const rnd=(n,a="abcdefghijkmnpqrstuvwxyz23456789")=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>a[b%a.length]).join("");
+const normCode=c=>(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5);
+const validCode=c=>c.length===5&&[...c].every(ch=>ALPH.includes(ch));
+const shareUrl=c=>location.origin+location.pathname+"?raum="+c;
+let toastT;
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),2200)}
+
+let VIEW=[];
+function view(){
+  if(!mp())return S.players.map((p,i)=>({key:i,name:p.name,s:p.s,mine:true,on:true}));
+  return Object.entries(M.players).filter(([,r])=>!r.gone)
+    .sort((a,b)=>(a[1].j-b[1].j)||(a[0]<b[0]?-1:1))
+    .map(([id,r])=>({key:id,name:r.name,s:r.g<M.game?{}:r.s,mine:id===M.me,on:id===M.me||Net.online(id)}));
+}
+const mine=()=>M.players[M.me];
+function bump(){const me=mine();me.v++;me.t=Date.now();saveM();Net.pubMe()}
+
 let sel=null;
 function render(){
-  const P=S.players, c=P.map(calc);
+  const P=VIEW=view(), c=P.map(calc), multi=mp();
   const best=Math.max(...c.map(x=>x.total));
   let h=`<colgroup><col class="lab">${P.map(()=>"<col>").join("")}</colgroup>`;
-  h+=`<thead><tr><th class="corner">Name ✎</th>${P.map((p,i)=>`<th data-p="${i}"><span class="pn">${esc(p.name)}</span></th>`).join("")}</tr></thead><tbody>`;
+  h+=`<thead><tr><th class="corner">${multi?"Spieler":"Name ✎"}</th>${P.map((p,i)=>`<th data-p="${i}" class="${multi?(p.mine?"me":"ro"+(p.on?"":" off")):""}"><span class="pn">${esc(p.name)}</span></th>`).join("")}</tr></thead><tbody>`;
   const cell=(r,i)=>{const val=P[i].s[r.id];const isSel=sel&&sel.p===i&&sel.r===r.id;
-    return `<td class="c${val===0?" x":""}${isSel?" sel":""}" data-p="${i}" data-r="${r.id}">${val===undefined?"":val===0?"":val}</td>`;};
+    return `<td class="c${val===0?" x":""}${isSel?" sel":""}${multi?(P[i].mine?" me":" ro"):""}" data-p="${i}" data-r="${r.id}">${val===undefined?"":val===0?"":val}</td>`;};
   const row=r=>`<tr><td class="l"><b>${r.face?`<span class="ic">${die(r.face)}</span>`:""}${r.name}</b><small>${r.rule}</small></td>${P.map((_,i)=>cell(r,i)).join("")}</tr>`;
   const srow=(lab,sm,f,cls="")=>`<tr class="sum ${cls}"><td class="l"><b>${lab}</b>${sm?`<small>${sm}</small>`:""}</td>${c.map(f).join("")}</tr>`;
   ROWS.slice(0,6).forEach(r=>h+=row(r));
@@ -151,19 +206,32 @@ function render(){
   h+=`<tr class="sum total"><td class="l"><b>Endsumme</b></td>${c.map(x=>`<td class="v" ${P.length>1&&best>0&&x.total===best?'style="position:relative"':""}>${P.length>1&&best>0&&x.total===best?"👑 ":""}${x.total}</td>`).join("")}</tr>`;
   h+="</tbody>";
   document.getElementById("t").innerHTML=h;
-  document.getElementById("undo").disabled=!S.hist.length;
+  document.getElementById("undo").disabled=!(multi?M.hist:S.hist).length;
+  document.getElementById("add").style.display=multi?"none":"";
+  renderStatus();
 }
 function setVal(p,r,v){
-  S.hist.push({p,r,old:S.players[p].s[r]});
-  if(v===undefined)delete S.players[p].s[r];else S.players[p].s[r]=v;
-  save();close();
+  if(mp()){
+    if(!VIEW[p]||!VIEW[p].mine)return close();
+    const me=mine();M.hist.push({r,old:me.s[r]});
+    if(v===undefined)delete me.s[r];else me.s[r]=v;
+    bump();
+  }else{
+    S.hist.push({p,r,old:S.players[p].s[r]});
+    if(v===undefined)delete S.players[p].s[r];else S.players[p].s[r]=v;
+    save();
+  }
+  close();
 }
 const ov=document.getElementById("ov"),pop=document.getElementById("pop");
 function close(){ov.classList.remove("on");sel=null;render()}
 ov.onclick=e=>{if(e.target===ov)close()};
+const notMine=P=>toast(`Das ist die Spalte von ${P.name} – du trägst nur in deiner eigenen ein.`);
 
 function openCell(p,rid){
-  const r=ROWS.find(x=>x.id===rid), cur=S.players[p].s[rid], P=S.players[p];
+  const r=ROWS.find(x=>x.id===rid), P=VIEW[p];
+  if(!P)return; if(!P.mine)return notMine(P);
+  const cur=P.s[rid];
   sel={p,r:rid};render();
   let h=`<h2>${r.name}</h2><div class="sub">${esc(P.name)} · ${r.rule}${cur!==undefined?` · aktuell: <b>${cur===0?"gestrichen":cur}</b>`:""}</div>`;
   if(r.type==="up"){
@@ -200,23 +268,211 @@ function openCell(p,rid){
 }
 document.getElementById("t").onclick=e=>{
   const td=e.target.closest("td.c");if(td)return openCell(+td.dataset.p,td.dataset.r);
-  const th=e.target.closest("th[data-p]");if(th){const i=+th.dataset.p;const P=S.players[i];
-    const n=prompt("Name ändern (leer lassen zum Entfernen des Spielers):",P.name);
-    if(n===null)return;
-    if(n.trim()==="" ){if(S.players.length>1&&confirm(`${P.name} entfernen?`)){S.players.splice(i,1);S.hist=[];}}
-    else P.name=n.trim().slice(0,14);
-    save();render();}
+  const th=e.target.closest("th[data-p]");if(!th)return;const i=+th.dataset.p;
+  if(mp()){const P=VIEW[i];if(!P)return;if(!P.mine)return notMine(P);
+    const n=prompt("Dein Name:",P.name);if(n===null||!n.trim())return;
+    mine().name=n.trim().slice(0,14);localStorage.setItem(NAMEKEY,mine().name);bump();render();return;}
+  const P=S.players[i];
+  const n=prompt("Name ändern (leer lassen zum Entfernen des Spielers):",P.name);
+  if(n===null)return;
+  if(n.trim()==="" ){if(S.players.length>1&&confirm(`${P.name} entfernen?`)){S.players.splice(i,1);S.hist=[];}}
+  else P.name=n.trim().slice(0,14);
+  save();render();
 };
 document.getElementById("add").onclick=()=>{if(S.players.length>=6)return alert("Maximal 6 Spieler");
   const n=prompt("Name des Spielers:",`Spieler ${S.players.length+1}`);if(n===null)return;
   S.players.push({name:(n.trim()||`Spieler ${S.players.length+1}`).slice(0,14),s:{}});save();render();
   document.querySelector(".wrap").scrollLeft=9999;};
-document.getElementById("new").onclick=()=>{if(!confirm("Neues Spiel starten? Alle Punkte werden gelöscht, die Namen bleiben."))return;
+document.getElementById("new").onclick=()=>{
+  if(mp())return newGameSheet();
+  if(!confirm("Neues Spiel starten? Alle Punkte werden gelöscht, die Namen bleiben."))return;
   S.players.forEach(p=>p.s={});S.hist=[];save();render();};
-document.getElementById("undo").onclick=()=>{const h=S.hist.pop();if(!h)return;const p=S.players[h.p];
+document.getElementById("undo").onclick=()=>{
+  if(mp()){const h=M.hist.pop();if(!h)return;const me=mine();
+    if(h.old===undefined)delete me.s[h.r];else me.s[h.r]=h.old;bump();render();return;}
+  const h=S.hist.pop();if(!h)return;const p=S.players[h.p];
   if(p){if(h.old===undefined)delete p.s[h.r];else p.s[h.r]=h.old;}save();render();};
+
+/* ---------- Mehrspieler-Dialoge ---------- */
+function newGameSheet(){
+  pop.innerHTML=`<h2>Neues Spiel</h2><div class="sub">Runde ${M.room}</div>
+    <div class="grid"><button class="opt big" data-a="all"><span style="font-size:22px">🎲</span>Neues Spiel für alle<small style="font-weight:500;color:#888">löscht die Punkte aller Spieler</small></button>
+    <button class="opt" data-a="me">Nur meine Spalte leeren</button></div>
+    <div class="act"><button class="ghost" data-a="x">Abbrechen</button></div>`;
+  ov.classList.add("on");
+  pop.onclick=e=>{const a=e.target.closest("button")?.dataset.a;if(!a)return;
+    if(a==="all"){if(!confirm("Wirklich ein neues Spiel für ALLE starten? Alle Punkte werden gelöscht."))return;
+      M.game++;const me=mine();me.g=M.game;me.s={};M.hist=[];bump();toast("Neues Spiel für alle gestartet");}
+    if(a==="me"){if(!confirm("Deine Spalte leeren?"))return;const me=mine();me.s={};M.hist=[];bump();}
+    close();};
+}
+function startSheet(pre=""){
+  const name=localStorage.getItem(NAMEKEY)||"";
+  pop.innerHTML=`<h2>Gemeinsam spielen</h2><div class="sub">Jeder spielt auf seinem eigenen Handy und sieht alle Spalten.</div>
+    <div class="lbl">Dein Name</div><input class="fld" id="nm" maxlength="14" autocomplete="nickname" placeholder="z. B. Paul" value="${esc(name)}">
+    ${pre?"":`<div class="act"><button class="go" data-a="create">Runde erstellen</button></div><div class="or">oder Code eingeben</div>`}
+    <div class="lbl">${pre?"Runde":"Code der Runde"}</div><input class="fld code" id="cd" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" value="${pre}">
+    <div class="err" id="er"></div>
+    <div class="act"><button class="${pre?"go":"ghost"}" data-a="join">Runde beitreten</button></div>
+    ${mp()?`<div class="hint">Du verlässt dabei die aktuelle Runde ${M.room}.</div>`:`<div class="hint">Dein Einzelspieler-Block bleibt erhalten.</div>`}`;
+  ov.classList.add("on");
+  const nm=document.getElementById("nm"),cd=document.getElementById("cd"),er=document.getElementById("er");
+  cd.oninput=()=>{const v=normCode(cd.value);if(cd.value!==v)cd.value=v;er.textContent=""};
+  if(!name)setTimeout(()=>nm.focus(),50);
+  pop.onclick=e=>{const a=e.target.closest("button")?.dataset.a;if(!a)return;
+    const n=nm.value.trim().slice(0,14);if(!n){er.textContent="Bitte gib deinen Namen ein.";nm.focus();return;}
+    let code;
+    if(a==="create")code=rnd(5,ALPH);
+    else{code=normCode(cd.value);if(!validCode(code)){er.textContent="Der Code hat 5 Zeichen (Buchstaben/Ziffern).";cd.focus();return;}}
+    joinRoom(code,n);
+    if(a==="create")roomSheet();
+  };
+}
+function roomSheet(){
+  const url=shareUrl(M.room);
+  const draw=()=>{
+    const V=view(),on=V.filter(p=>p.on).length;
+    pop.innerHTML=`<h2>Gemeinsame Runde</h2><div class="sub">Andere geben diesen Code ein oder öffnen den Link:</div>
+      <div class="bigcode" id="rc">${M.room}</div><div class="link">${esc(url)}</div>
+      <div class="act"><button class="go" data-a="share">Link teilen</button><button class="ghost" data-a="copy">Code kopieren</button></div>
+      <div class="stat">${statusLine()}</div>
+      <ul class="plist">${V.map(p=>`<li><i class="dot ${p.on?"on":""}" style="${p.on?"":"background:#ccc"}"></i>${esc(p.name)}${p.mine?" (du)":""}<small>${p.on?"online":"offline"}</small></li>`).join("")}</ul>
+      <div class="act"><button class="ghost" data-a="leave">Runde verlassen</button><button class="ghost" data-a="x">Schließen</button></div>`;
+  };
+  draw();ov.classList.add("on");roomSheet.redraw=()=>{if(ov.classList.contains("on")&&document.getElementById("rc"))draw()};
+  pop.onclick=async e=>{const a=e.target.closest("button")?.dataset.a;if(!a)return;
+    if(a==="x")return close();
+    if(a==="share"){if(navigator.share){try{await navigator.share({title:"Würfelblock",text:`Spiel mit! Code: ${M.room}`,url})}catch{}}else copy(url,"Link kopiert");}
+    if(a==="copy")copy(M.room,"Code kopiert");
+    if(a==="leave"&&confirm("Runde verlassen? Deine Spalte verschwindet bei den anderen. Dein Einzelspieler-Block kommt zurück.")){leaveRoom();close();}
+  };
+}
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch{prompt("Kopieren:",t)}}
+
+function joinRoom(code,name){
+  if(mp())leaveRoom();
+  localStorage.setItem(NAMEKEY,name);
+  const id=rnd(10),now=Date.now();
+  M={room:code,me:id,game:0,players:{[id]:{name,s:{},v:1,t:now,g:0,j:now}},hist:[]};
+  saveM();
+  if(new URLSearchParams(location.search).has("raum"))history.replaceState(null,"",location.pathname);
+  close();Net.start();
+}
+function leaveRoom(){
+  if(!mp())return;
+  const me=mine();me.gone=true;bump();
+  Net.stop(400);M=null;saveM();render();
+}
+function statusLine(){
+  if(!mp())return "";
+  const st=Net.state(),on=VIEW.filter(p=>p.on).length;
+  if(st==="on")return `<i class="dot on"></i>Verbunden · ${on} von ${VIEW.length} Spieler${VIEW.length>1?"n":""} online`;
+  if(st==="lost")return `<i class="dot lost"></i>Verbindung verloren – Einträge werden nachgereicht`;
+  return `<i class="dot"></i>Verbinde …`;
+}
+function renderStatus(){
+  const b=document.getElementById("mpb");
+  if(!mp()){b.innerHTML="👥 Gemeinsam";b.title="Gemeinsam spielen";return;}
+  const st=Net.state(),on=VIEW.filter(p=>p.on).length;
+  b.innerHTML=`<i class="dot ${st}"></i>${M.room} · ${st==="lost"?"offline":`<svg viewBox="0 0 16 16" width="13" height="13" fill="#fff" style="margin-right:-3px"><circle cx="8" cy="5" r="3.2"/><path d="M2 15c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5z"/></svg>${on}`}`;
+  b.title=statusLine().replace(/<[^>]+>/g,"");
+  roomSheet.redraw&&roomSheet.redraw();
+}
+document.getElementById("mpb").onclick=()=>mp()?roomSheet():startSheet();
+
+/* ---------- Netz: verschlüsselte Nachrichten über öffentliche MQTT-Broker (WebSocket) ---------- */
+const MQTT_SRC="https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js";
+const MQTT_SRI="sha384-lZUG9jmSBWAyKNozVczkWRUdfxVgKyhOKY1Do0G71s6q+DxHIsq+JAHZNGb9nFoO";
+const BROKERS=["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt"];
+let mqttP;
+const loadMqtt=()=>mqttP||=new Promise((ok,no)=>{if(window.mqtt)return ok();
+  const s=document.createElement("script");s.src=MQTT_SRC;s.integrity=MQTT_SRI;s.crossOrigin="anonymous";
+  s.onload=ok;s.onerror=()=>{mqttP=null;no(new Error("mqtt"))};document.head.appendChild(s);});
+async function deriveRoom(code){
+  const enc=new TextEncoder();
+  const h=new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode("wuerfelblock-raum:"+code)));
+  const base="wuerfelblock/v1/"+[...h.slice(0,12)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const km=await crypto.subtle.importKey("raw",enc.encode(code),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:enc.encode("wuerfelblock-salz-v1"),iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  return {base,key};
+}
+function cleanRec(r){
+  if(!r||typeof r!=="object"||!Number.isFinite(r.v)||!Number.isFinite(r.g))return null;
+  const s={};if(r.s&&typeof r.s==="object")for(const x of ROWS){const v=r.s[x.id];if(Number.isInteger(v)&&v>=0&&v<=50)s[x.id]=v;}
+  return {name:String(r.name||"?").slice(0,14),s,v:r.v,t:+r.t||0,g:r.g,j:+r.j||0,...(r.gone?{gone:true}:{})};
+}
+const newer=(a,b)=>(a.g-b.g)||(a.v-b.v)||(a.t-b.t);
+const Net={
+  cl:[],gen:0,seen:{},ever:false,hb:null,hiT:null,
+  online(id){return Date.now()-(this.seen[id]||0)<40000},
+  state(){if(this.cl.some(c=>c.connected))return "on";return this.ever||!navigator.onLine?"lost":"connecting"},
+  async start(){
+    this.stop();const gen=++this.gen;this.ever=false;render();
+    let room;
+    try{await loadMqtt();room=await deriveRoom(M.room);}
+    catch(e){if(gen===this.gen){this.ever=true;render();setTimeout(()=>{if(gen===this.gen&&mp())this.start()},5000);}return;}
+    if(gen!==this.gen||!mp())return;
+    this.base=room.base;this.key=room.key;
+    for(const url of BROKERS){
+      const c=mqtt.connect(url,{clientId:"wb_"+rnd(12),clean:true,keepalive:30,reconnectPeriod:3000,connectTimeout:10000,protocolVersion:4});
+      c.on("connect",()=>{this.ever=true;c.subscribe(this.base+"/#",{qos:0},()=>{this.pubMe(c);this.send({k:"hi"},c)});render();});
+      for(const ev of ["close","offline","error"])c.on(ev,()=>renderStatus());
+      c.on("message",(t,p,pk)=>this.recv(t,p,pk));
+      this.cl.push(c);
+    }
+    this.hb=setInterval(()=>{this.send({k:"hb"});render()},15000);
+  },
+  stop(delay=0){
+    clearInterval(this.hb);this.gen++;const cl=this.cl;this.cl=[];
+    setTimeout(()=>cl.forEach(c=>{try{c.end(true)}catch{}}),delay);
+  },
+  async enc(o){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},this.key,new TextEncoder().encode(JSON.stringify(o))));
+    const out=new Uint8Array(12+ct.length);out.set(iv);out.set(ct,12);return out;
+  },
+  async send(o,only,topic,retain=false){
+    if(!this.key||!mp())return;
+    o.f=M.me;o.p=o.p||{[M.me]:mine()};
+    const cl=only?[only]:this.cl, data=await this.enc(o);
+    for(const c of cl)if(c.connected)c.publish(topic||this.base+"/m",data,{qos:0,retain});
+  },
+  pubMe(only){if(mp())this.send({k:"me"},only,this.base+"/p/"+M.me,true)},
+  async recv(topic,payload,pk){
+    if(!mp()||!this.key||!payload||payload.length<29)return;
+    let o;
+    try{const b=new Uint8Array(payload);
+      o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},this.key,b.slice(12))));}
+    catch{return}
+    if(!mp()||!o||typeof o.f!=="string"||o.f===M.me)return;
+    if(!pk.retain)this.seen[o.f]=Date.now();
+    let changed=false;
+    if(o.p&&typeof o.p==="object")for(const [id,r0] of Object.entries(o.p)){
+      if(typeof id!=="string"||id.length>20)continue;
+      const r=cleanRec(r0);if(!r)continue;
+      const cur=M.players[id];
+      if(id===M.me&&cur&&!(r.v>cur.v))continue;            // eigene Spalte: nur ich bin Eigentümer
+      if(cur&&newer(cur,r)>=0)continue;
+      M.players[id]=r;changed=true;if(r.g>M.game)M.game=r.g;
+    }
+    const me=mine();
+    if(me.g<M.game){me.g=M.game;me.s={};M.hist=[];me.v++;me.t=Date.now();this.pubMe();changed=true;}
+    if(o.k==="hi"){clearTimeout(this.hiT);this.hiT=setTimeout(()=>this.send({k:"st",p:M.players}),150+Math.random()*700);}
+    if(changed)saveM();
+    render();
+  }
+};
+addEventListener("online",()=>{if(mp())Net.start()});
+addEventListener("offline",()=>renderStatus());
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&mp()){
+  if(Net.cl.length&&!Net.cl.some(c=>c.connected))Net.cl.forEach(c=>{try{c.reconnect()}catch{}});
+  else{Net.send({k:"hi"});Net.pubMe();}}});
+
 document.getElementById("hd").innerHTML=[5,3,6].map(n=>die(n,"#fff","#b3202a","#fff")).join("");
 render();
+if(mp())Net.start();
+{const q=normCode(new URLSearchParams(location.search).get("raum"));
+ if(validCode(q)){if(mp()&&M.room===q)history.replaceState(null,"",location.pathname);else startSheet(q);}}
 </script>
 </body>
 </html>
